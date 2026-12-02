@@ -159,6 +159,13 @@
 // @match   https://concertos.live/playlists/*
 // @match   https://concertos.live/torrents*
 
+//          Crumbs
+// @match   https://crumbs.wtf/artist.php?id=*
+// @match   https://crumbs.wtf/bookmarks.php*
+// @match   https://crumbs.wtf/collages.php?id=*
+// @match   https://crumbs.wtf/top10.php*
+// @match   https://crumbs.wtf/torrents.php*
+
 //          CZTeam
 // @match   https://czteam.me/browse.php*
 // @match   https://czteam.me/details.php*
@@ -756,6 +763,12 @@ const settingsPanelTrackers = [
         trackerName: 'Concertos', // @verinikat
         homepageURL: 'https://concertos.live',
         primaryDomain: 'concertos',
+    },
+
+	{
+        trackerName: 'Crumbs',
+        homepageURL: 'https://crumbs.wtf',
+        primaryDomain: 'crumbs',
     },
 
     {
@@ -1720,6 +1733,31 @@ if ( primaryDomain == 'animebytes' ) {
     }
 
     unit3dTrackerHandler(trackerHandlingOptions)
+
+} else if ( primaryDomain == 'crumbs' ) {
+    // ----------------------------------- Crumbs -----------------------------------
+    // Album | Artist | Bookmarks | Browse | Collages | Seeding\Snatched\Uploads | Top10
+
+    let trackerHandlingOptions = {
+        downloadElementsSelector: 'a[href*="torrents.php?action=download&id="]',
+        freeleechStatusSelector: "downloadElement.closest('tr').querySelector('.tl_free')"
+    }
+
+    // crumbs builds custom download button on album page after the quickie scan 
+    if ( pageURL.match(/torrents\.php\?(id|torrentid)=\d+/) ) {
+        trackerHandlingOptions.elementsSeparator = false
+        trackerHandlingOptions.bunnyButtonAddStyles = 'margin-left: 4px;'
+        trackerHandlingOptions.enablePaginationLooping = true
+
+        trackerHandlingOptions.afterBunnyButtonCreation = function(elements) {
+            // enlarge & center quickie button to match Crumbs custom download button
+            for ( let bunnyButton of elements.bunnyButtons ) {
+                bunnyButton.matches('a.crumbs-download + a') ? bunnyButton.setAttribute('style', `${bunnyButton.style.cssText} display: block; font-size: 150%; margin: 6px 0px 0px 0px;`) : null
+            }
+        }
+    }
+
+    quickieTrackerHandler(trackerHandlingOptions)
 
 } else if ( primaryDomain == 'czteam' ) {
     // ----------------------------------- CZTeam -----------------------------------
