@@ -765,7 +765,7 @@ const settingsPanelTrackers = [
         primaryDomain: 'concertos',
     },
 
-	{
+    {
         trackerName: 'Crumbs',
         homepageURL: 'https://crumbs.wtf',
         primaryDomain: 'crumbs',
@@ -1743,7 +1743,7 @@ if ( primaryDomain == 'animebytes' ) {
         freeleechStatusSelector: "downloadElement.closest('tr').querySelector('.tl_free')"
     }
 
-    // crumbs builds custom download button on album page after the quickie scan 
+    // crumbs builds custom download button on album page after the quickie scan
     if ( pageURL.match(/torrents\.php\?(id|torrentid)=\d+/) ) {
         trackerHandlingOptions.elementsSeparator = false
         trackerHandlingOptions.bunnyButtonAddStyles = 'margin-left: 4px;'
