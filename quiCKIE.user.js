@@ -766,7 +766,7 @@ const settingsPanelTrackers = [
     },
 
     {
-        trackerName: 'Crumbs',
+        trackerName: 'Crumbs', // @mia7zip
         homepageURL: 'https://crumbs.wtf',
         primaryDomain: 'crumbs',
     },
