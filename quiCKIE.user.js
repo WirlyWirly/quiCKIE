@@ -4,7 +4,7 @@
 
 // @name        quiCKIE
 // @author      WirlyWirly + Contributors 🫶
-// @version     1.64.2
+// @version     1.65
 // @homepage    https://github.com/WirlyWirly/quiCKIE
 // @description A UserScript to quickly send torrents from a tracker to a client, with customizable per-site settings and presets 🐰
 //              Written in ✏️ NeoVim and tested on 🐺 LibreWolf via 🐵 Violentmonkey
@@ -67,6 +67,9 @@
 // @match   https://avistaz.to/movie/*
 // @match   https://avistaz.to/tv/*
 // @match   https://avistaz.to/profile/*/history*
+
+//          AudioBookBay
+// @match   https://audiobookbay.lu/abss/*
 
 //          BakaBT
 // @match   https://bakabt.me/torrent/*
@@ -679,6 +682,12 @@ const settingsPanelTrackers = [
         trackerName: 'AvistaZ', // @fercats99 + @verinikat + @SirWall
         homepageURL: 'https://avistaz.to',
         primaryDomain: 'avistaz',
+    },
+
+    {
+        trackerName: 'AudioBookBay',
+        homepageURL: 'https://audiobookbay.lu',
+        primaryDomain: 'audiobookbay',
     },
 
     {
@@ -1520,6 +1529,17 @@ if ( primaryDomain == 'animebytes' ) {
       trackerHandlingOptions.freeleechStatusSelector = `document.querySelector('i[data-original-title="Free Download"]')`
       trackerHandlingOptions.seedingStatusSelector = `document.querySelector('a[title="Active Torrents"]')`
       trackerHandlingOptions.snatchedStatusSelector = `document.querySelector('a[title="Download History"]')`
+    }
+
+    quickieTrackerHandler(trackerHandlingOptions)
+
+} else if ( primaryDomain == 'audiobookbay' ) {
+    // ----------------------------------- AudioBookBay -----------------------------------
+    // Details
+
+    let trackerHandlingOptions = {
+        downloadElementsSelector: 'a[href^="/downld0?downfs="]',
+        bunnyButtonText: '🐰 quiCKIE'
     }
 
     quickieTrackerHandler(trackerHandlingOptions)
