@@ -1623,8 +1623,44 @@ if ( primaryDomain == 'animebytes' ) {
     // Browse | Details
 
     let trackerHandlingOptions = {
-        downloadElementsSelector: 'a[href^="https://bitporn.eu/torrents/download/"]'
+        // Which links get a bunny: any href that starts with /api/torrents/ and ends with /download
+        // If bunnies stop appearing after a site update, check this first
+        downloadElementsSelector: 'a[href^="/api/torrents/"][href$="/download"]',
+
+        // Size of the bunny in both list and card views
+        bunnyButtonFontSize: '135%',
+
+        // Extra CSS for every bunny, to line it up with the site's icons
+        bunnyButtonAddStyles: 'align-self: center; vertical-align: middle;'
     }
+
+    // Card view only: make the bunny look and behave like the site's download button
+    // Card view download buttons have the class "opacity-0" (hidden until hover), which is how they're targeted here
+    // "+" means the bunny placed right AFTER the download button, so this won't apply if the bunny is set to "Before"
+    GM_addStyle(`
+        /* Default state: a hidden, dark, rounded square */
+        a.opacity-0[href$="/download"] + a.quickie_bunnyButton {
+            display: grid !important;          /* !important overrides the script's inline display style */
+            place-items: center;               /* Center the emoji in the square */
+            width: 2rem;                       /* Same size as the site's h-8 w-8 buttons */
+            height: 2rem;
+            border-radius: 4px;
+            background: rgba(0, 0, 0, 0.55);   /* Last number is the darkness: 0 = clear, 1 = solid */
+            opacity: 0;                        /* Hidden until hover */
+            transition: opacity 150ms;         /* Fade speed */
+        }
+
+        /* Show it when the card is hovered or has keyboard focus */
+        .group:hover a.opacity-0[href$="/download"] + a.quickie_bunnyButton,
+        .group:focus-within a.opacity-0[href$="/download"] + a.quickie_bunnyButton {
+            opacity: 1;
+        }
+
+        /* Touchscreens can't hover, so always show it */
+        @media (pointer: coarse) {
+            a.opacity-0[href$="/download"] + a.quickie_bunnyButton { opacity: 1; }
+        }
+    `)
 
     unit3dTrackerHandler(trackerHandlingOptions)
 
@@ -4298,7 +4334,7 @@ function initializeGMConfig() {
                         }
 
                         // Hide client fields not applicable to the selected client
-                        for ( let clientFieldName of hideClientFields ) { 
+                        for ( let clientFieldName of hideClientFields ) {
 
                             for ( let clientDiv of gmcFrame.querySelectorAll(`div.config_var[id^="quiCKIE_config_${clientFieldName}"]`) ) {
                                 clientDiv.style.display = 'none'
@@ -4395,7 +4431,7 @@ function initializeGMConfig() {
 
                 div.section_header_holder {
                     margin: 12px auto;
-                    
+
                     div {
                         margin: auto 10px auto auto !important;
                     }
