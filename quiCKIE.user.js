@@ -4,7 +4,7 @@
 
 // @name        quiCKIE
 // @author      WirlyWirly + Contributors 🫶
-// @version     1.65
+// @version     1.66
 // @homepage    https://github.com/WirlyWirly/quiCKIE
 // @description A UserScript to quickly send torrents from a tracker to a client, with customizable per-site settings and presets 🐰
 //              Written in ✏️ NeoVim and tested on 🐺 LibreWolf via 🐵 Violentmonkey
@@ -1618,7 +1618,7 @@ if ( primaryDomain == 'animebytes' ) {
 
 } else if ( primaryDomain == 'bitporn' ) {
     // ----------------------------------- BitPorn -----------------------------------
-    // WebApp (Sitewide pagination) | Homepage | Browse | Details
+    // SinglePageApplication [SinglePageApplication) | Homepage | Browse | Details
 
     let trackerHandlingOptions = {
         downloadElementsSelector: 'a[href^="/api/torrents/"][href$="/download"]',
@@ -1636,36 +1636,69 @@ if ( primaryDomain == 'animebytes' ) {
                 let bunnyButton = pairedElements.bunnyButton
                 let downloadElement = pairedElements.downloadElement
 
-                // The Tailwind classes of the downloadElement
+                // The Tailwind CSS classes of the downloadElement
                 let cssClasses = downloadElement.classList.toString()
 
-                bunnyButton.style.display = '' // Remove the default value ('inline-block'), so that the bunnyButton is vertically aligned
+                bunnyButton.style.display = '' // Remove the default 'display: inline-block' so that the bunnyButton is vertically aligned
                 bunnyButton.setAttribute('class', `quickie_bunnyButton ${cssClasses}`)
             
                 if ( mobileDevice == true && downloadElement.classList.contains('opacity-0') ) {
                     // This is a mobile device and the downloadElement element is hover-hidden by 'opacity: 0'
 
-                    // Override the opacity so that the buttons are always visible
+                    // Override the opacity so that the buttons are always visible (making it easier for touch-screens)
                     downloadElement.style.opacity = 1
                     bunnyButton.style.opacity = 1
 
                     // Also override the bookmark button, because otherwise there's a noticable gap
                     let bookmarkButton = downloadElement.parentElement.querySelector('button[aria-label="Bookmark"]')
                     bookmarkButton ? bookmarkButton.style.opacity = 1 : null 
+
                 }
+
+                // Check what the torrentStatus is for the torrent of this downloadElement
+                try {
+
+                    // The container holding all the info for this torrent
+                    let torrentContainer = downloadElement.closest('div[id^="t-"], article[id^="t-"]')
+
+                    if ( torrentContainer.querySelector('span.text-seed') ) {
+                        // Seeding
+                        bunnyButtonTorrentStatus(bunnyButton, 'seeding')
+
+                    } else if ( torrentContainer.querySelector('span[aria-label^="Downloaded" i]') ) {
+                        // Snatched
+                        bunnyButtonTorrentStatus(bunnyButton, 'snatched')
+
+                    } else if ( torrentContainer.querySelector('span.bg-fl').textContent.match(/100/i) ) {
+                        // Freeleech
+                        bunnyButtonTorrentStatus(bunnyButton, 'freeleech')
+                    }
+
+                } catch(error) {}
 
             } 
 
             if ( pagePath.match(/\/torrents\/\d+/) ) {
-                // The torrents details page
+                // This is the torrents details page
 
                 if ( elements.pairedElements[0].downloadElement.classList.contains('bg-accent') ) {
-                    // This is the main downloadElement for this torrent, so apply styling to its respective bunnyButton
+                    // The first downloadElement is a bar-type button, so apply styling to its respective bunnyButton
 
                     let bunnyButton = elements.pairedElements[0].bunnyButton
                     bunnyButton.innerText = '🐰 quiCKIE'
                     bunnyButton.style.fontWeight = 500
 
+                    try {
+
+                        let metaBlock = bunnyButton.closest('section[aria-label="Scene"]')
+
+                        if ( metaBlock.querySelector('span.bg-fl').textContent.match(/100/) ) {
+                            // Freeleech
+                            bunnyButtonTorrentStatus(bunnyButton, 'freeleech')
+                        }
+
+                    } catch(error) { }
+                    
                 }
 
             } 
@@ -5725,6 +5758,7 @@ a.quickie_bunnyButton.barButton {
 
 `)
 
+// @createBunnyButton
 function createBunnyButton({
     // Create the bunnyButton that will be displayed on the site
     torrentURL,
