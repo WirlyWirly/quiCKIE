@@ -105,10 +105,7 @@
 // @match   https://bibliotik.me/users/*/uploads*
 
 //          Bitporn
-// @match   https://bitporn.eu/
-// @match   https://bitporn.eu/*/bookmarks*
-// @match   https://bitporn.eu/playlists/*
-// @match   https://bitporn.eu/torrents*
+// @match   https://bitporn.eu/*
 
 //          Blutopia
 // @match   https://blutopia.cc/
@@ -1279,6 +1276,7 @@ const emojiRegex = new RegExp('🐰|🌱|🍁|📢|💎|💸|🤝|🌎|🧲|🧑
 // ℹ️ Tip: The '.match()' method is a "contains" type search, meaning it will return 'true' if the regex matches any part of the text
 const pageURL = document.URL // Example: "https://passthepopcorn.me/torrents.php?id=123&torrentid=12345"
 const pagePath = document.location.pathname // Example: "/torrents.php"
+const mobileDevice = navigator.userAgent.match(/(android|mobile)/i) ? true : false // If quiCKIE is running on a mobile device
 
 
 // =================================== TRACKER SPECIFIC HANDLING ======================================
@@ -1620,49 +1618,63 @@ if ( primaryDomain == 'animebytes' ) {
 
 } else if ( primaryDomain == 'bitporn' ) {
     // ----------------------------------- BitPorn -----------------------------------
-    // Browse | Details
+    // WebApp (Sitewide pagination) | Homepage | Browse | Details
 
     let trackerHandlingOptions = {
-        // Which links get a bunny: any href that starts with /api/torrents/ and ends with /download
-        // If bunnies stop appearing after a site update, check this first
         downloadElementsSelector: 'a[href^="/api/torrents/"][href$="/download"]',
-
-        // Size of the bunny in both list and card views
         bunnyButtonFontSize: '135%',
+        enablePaginationLooping: true,
+        afterBunnyButtonCreation: function(elements) {
+            // Actions to take after the bunnyButtons have been created
 
-        // Extra CSS for every bunny, to line it up with the site's icons
-        bunnyButtonAddStyles: 'align-self: center; vertical-align: middle;'
+            // The URL path of the current page
+            let pagePath = document.location.pathname
+
+            // Copy the Tailwind CSS classes of each downloadElement to its corresponding bunnyButton, so that they have similar CSS styling
+            for ( pairedElements of elements.pairedElements ) {
+
+                let bunnyButton = pairedElements.bunnyButton
+                let downloadElement = pairedElements.downloadElement
+
+                // The Tailwind classes of the downloadElement
+                let cssClasses = downloadElement.classList.toString()
+
+                bunnyButton.style.display = '' // Remove the default value ('inline-block'), so that the bunnyButton is vertically aligned
+                bunnyButton.setAttribute('class', `quickie_bunnyButton ${cssClasses}`)
+            
+                if ( mobileDevice == true && downloadElement.classList.contains('opacity-0') ) {
+                    // This is a mobile device and the downloadElement element is hover-hidden by 'opacity: 0'
+
+                    // Override the opacity so that the buttons are always visible
+                    downloadElement.style.opacity = 1
+                    bunnyButton.style.opacity = 1
+
+                    // Also override the bookmark button, because otherwise there's a noticable gap
+                    let bookmarkButton = downloadElement.parentElement.querySelector('button[aria-label="Bookmark"]')
+                    bookmarkButton ? bookmarkButton.style.opacity = 1 : null 
+                }
+
+            } 
+
+            if ( pagePath.match(/\/torrents\/\d+/) ) {
+                // The torrents details page
+
+                if ( elements.pairedElements[0].downloadElement.classList.contains('bg-accent') ) {
+                    // This is the main downloadElement for this torrent, so apply styling to its respective bunnyButton
+
+                    let bunnyButton = elements.pairedElements[0].bunnyButton
+                    bunnyButton.innerText = '🐰 quiCKIE'
+                    bunnyButton.style.fontWeight = 500
+
+                }
+
+            } 
+
+        }
+
     }
 
-    // Card view only: make the bunny look and behave like the site's download button
-    // Card view download buttons have the class "opacity-0" (hidden until hover), which is how they're targeted here
-    // "+" means the bunny placed right AFTER the download button, so this won't apply if the bunny is set to "Before"
-    GM_addStyle(`
-        /* Default state: a hidden, dark, rounded square */
-        a.opacity-0[href$="/download"] + a.quickie_bunnyButton {
-            display: grid !important;          /* !important overrides the script's inline display style */
-            place-items: center;               /* Center the emoji in the square */
-            width: 2rem;                       /* Same size as the site's h-8 w-8 buttons */
-            height: 2rem;
-            border-radius: 4px;
-            background: rgba(0, 0, 0, 0.55);   /* Last number is the darkness: 0 = clear, 1 = solid */
-            opacity: 0;                        /* Hidden until hover */
-            transition: opacity 150ms;         /* Fade speed */
-        }
-
-        /* Show it when the card is hovered or has keyboard focus */
-        .group:hover a.opacity-0[href$="/download"] + a.quickie_bunnyButton,
-        .group:focus-within a.opacity-0[href$="/download"] + a.quickie_bunnyButton {
-            opacity: 1;
-        }
-
-        /* Touchscreens can't hover, so always show it */
-        @media (pointer: coarse) {
-            a.opacity-0[href$="/download"] + a.quickie_bunnyButton { opacity: 1; }
-        }
-    `)
-
-    unit3dTrackerHandler(trackerHandlingOptions)
+    quickieTrackerHandler(trackerHandlingOptions)
 
 } else if ( primaryDomain == 'blutopia' ) {
     // ----------------------------------- Blutopia -----------------------------------
