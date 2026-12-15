@@ -1627,6 +1627,12 @@ if ( primaryDomain == 'animebytes' ) {
         // If bunnies stop appearing after a site update, check this first
         downloadElementsSelector: 'a[href^="/api/torrents/"][href$="/download"]',
 
+        // Keep checking for new pages
+        enablePaginationLooping: true,
+
+        // No extra space beside the bunny
+        elementsSeparator: false,
+		
         // Size of the bunny in both list and card views
         bunnyButtonFontSize: '135%',
 
@@ -1662,7 +1668,7 @@ if ( primaryDomain == 'animebytes' ) {
         }
     `)
 
-    unit3dTrackerHandler(trackerHandlingOptions)
+    quickieTrackerHandler(trackerHandlingOptions)
 
 } else if ( primaryDomain == 'blutopia' ) {
     // ----------------------------------- Blutopia -----------------------------------
