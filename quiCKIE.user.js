@@ -2183,6 +2183,9 @@ if ( primaryDomain == 'animebytes' ) {
         freeleechStatusSelector: "downloadElement.closest('td').querySelector('.freeleech_label, .personal_freeleech_label')",
     }
 
+    // On mobile devices, remove the 'display' property so that the bunnyButton is alongside the downloadElement
+    mobileDevice == true ? trackerHandlingOptions.bunnyButtonRemoveStyles = ['display'] : null
+
     quickieTrackerHandler(trackerHandlingOptions)
 
 } else if ( primaryDomain == 'generation-free' ) {
