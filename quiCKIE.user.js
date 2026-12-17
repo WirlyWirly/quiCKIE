@@ -5865,6 +5865,9 @@ function createBunnyButton({
     bunnyButton.href = 'javascript:undefined'
     bunnyButton.textContent = buttonText
 
+    // Save the torrentURL as a property of the bunnyButton
+    bunnyButton.setAttribute('data-torrenturl', torrentURL)
+
     // Indicate that this torrentURL will also Freeleech a torrent
     if ( torrentURL.match(/(&usetoken=1|&fl)/) ) {
         bunnyButton.textContent = bunnyButton.textContent.replace(/🐰/g, '💸')
@@ -5883,9 +5886,6 @@ function createBunnyButton({
         z-index: 25;
         ${addStyles}
     `)
-
-    // Save the torrentURL as a property of the bunnyButton
-    bunnyButton.setAttribute('data-torrenturl', torrentURL)
 
     // Add the specified classes 
     addClasses.length > 0 ? addClasses.forEach(classItem => bunnyButton.classList.add(classItem) ) : null
