@@ -4,7 +4,7 @@
 
 // @name        quiCKIE
 // @author      WirlyWirly + Contributors 🫶
-// @version     1.66
+// @version     1.67
 // @homepage    https://github.com/WirlyWirly/quiCKIE
 // @description A UserScript to quickly send torrents from a tracker to a client, with customizable per-site settings and presets 🐰
 //              Written in ✏️ NeoVim and tested on 🐺 LibreWolf via 🐵 Violentmonkey
@@ -1312,8 +1312,17 @@ if ( primaryDomain == 'animebytes' ) {
         // Additional CSS style properties that will be applied to EVERY bunnyButton, useful for advanced styling (see the BakabT\HDBits\MyAnonaMouse\Nyaa blocks for examples)
         bunnyButtonAddStyles: '', // Default = '' || Options = A string containing css style properties
 
-        // Additional class names that will be applied to EVERY bunnyButton, useful for advanced styling
+        // Additional class names that will be applied to EVERY bunnyButton, useful for advanced styling (to match the CSS used by the site)
         bunnyButtonAddClasses: [], // Default = [] || Options = An array of strings, each of which will be applied as a class to the bunnyButton
+
+        // Clone all the class names of a downloadElement onto its corresponding bunnyButton, useful for advanced styling (such as when the site is using TailwindCSS)
+        bunnyButtonCloneClasses: false, // Default = false || Options = true | false
+
+        // Style properties that will be removed from EVERY bunnyButton, useful for advanced styling (search @defaultBunnyButtonStyles to see the default style properties that will be applied to a bunnyButton)
+        bunnyButtonRemoveStyles: [], // Default = [] || Options = An array of strings, each of which is the name of a style property that will be removed from the bunnyButton
+
+        // Class names that will be removed from EVERY bunnyButton, useful for advanced styling (such as when needing to remove some of the cloned classes)
+        bunnyButtonRemoveClasses: [], // Default = [] || Options = An array of strings, each of which is a class name that will be removed from the bunnyButton
 
         // If EVERY bunnyButton should be placed alongside its respective downloadElement.parentElement, which may result in the bunnyButton appearing on the same row as the downloadElement
         bunnyButtonParentPlacement: false, // Default = false || Options = true | false
@@ -1618,11 +1627,13 @@ if ( primaryDomain == 'animebytes' ) {
 
 } else if ( primaryDomain == 'bitporn' ) {
     // ----------------------------------- BitPorn -----------------------------------
-    // SinglePageApplication [SinglePageApplication) | Homepage | Browse | Details
+    // SinglePageApplication (SPA) | Homepage | Browse | Details
 
     let trackerHandlingOptions = {
         downloadElementsSelector: 'a[href^="/api/torrents/"][href$="/download"]',
         bunnyButtonFontSize: '135%',
+        bunnyButtonRemoveStyles: ['display'],
+        bunnyButtonCloneClasses: true,
         enablePaginationLooping: true,
         afterBunnyButtonCreation: function(elements) {
             // Actions to take after the bunnyButtons have been created
@@ -1630,30 +1641,36 @@ if ( primaryDomain == 'animebytes' ) {
             // The URL path of the current page
             let pagePath = document.location.pathname
 
-            // Copy the Tailwind CSS classes of each downloadElement to its corresponding bunnyButton, so that they have similar CSS styling
+            if ( pagePath.match(/\/torrents\/\d+/) ) {
+                // This is the torrents details page
+
+                if ( elements.pairedElements[0].downloadElement.classList.contains('bg-accent') ) {
+                    // This is the primary bunnyButton, so adjust its styling
+
+                    let bunnyButton = elements.pairedElements[0].bunnyButton
+                    bunnyButton.innerText = '🐰 quiCKIE'
+                    bunnyButton.style.fontWeight = 500
+
+                    try {
+
+                        let metaBlock = bunnyButton.closest('section[aria-label="Scene"]')
+
+                        if ( metaBlock.querySelector('span.bg-fl').textContent.match(/100/) ) {
+                            // Freeleech
+                            bunnyButtonTorrentStatus(bunnyButton, 'freeleech')
+                        }
+
+                    } catch(error) { }
+                    
+                }
+
+            } 
+
             for ( pairedElements of elements.pairedElements ) {
+                // BitPorn's security-policy blocks the way TorrentStatus is usually performed, so it must be done here instead
 
                 let bunnyButton = pairedElements.bunnyButton
                 let downloadElement = pairedElements.downloadElement
-
-                // The Tailwind CSS classes of the downloadElement
-                let cssClasses = downloadElement.classList.toString()
-
-                bunnyButton.style.display = '' // Remove the default 'display: inline-block' so that the bunnyButton is vertically aligned
-                bunnyButton.setAttribute('class', `quickie_bunnyButton ${cssClasses}`)
-            
-                if ( mobileDevice == true && downloadElement.classList.contains('opacity-0') ) {
-                    // This is a mobile device and the downloadElement element is hover-hidden by 'opacity: 0'
-
-                    // Override the opacity so that the buttons are always visible (making it easier for touch-screens)
-                    downloadElement.style.opacity = 1
-                    bunnyButton.style.opacity = 1
-
-                    // Also override the bookmark button, because otherwise there's a noticable gap
-                    let bookmarkButton = downloadElement.parentElement.querySelector('button[aria-label="Bookmark"]')
-                    bookmarkButton ? bookmarkButton.style.opacity = 1 : null 
-
-                }
 
                 // Check what the torrentStatus is for the torrent of this downloadElement
                 try {
@@ -1678,32 +1695,23 @@ if ( primaryDomain == 'animebytes' ) {
 
             } 
 
-            if ( pagePath.match(/\/torrents\/\d+/) ) {
-                // This is the torrents details page
-
-                if ( elements.pairedElements[0].downloadElement.classList.contains('bg-accent') ) {
-                    // The first downloadElement is a bar-type button, so apply styling to its respective bunnyButton
-
-                    let bunnyButton = elements.pairedElements[0].bunnyButton
-                    bunnyButton.innerText = '🐰 quiCKIE'
-                    bunnyButton.style.fontWeight = 500
-
-                    try {
-
-                        let metaBlock = bunnyButton.closest('section[aria-label="Scene"]')
-
-                        if ( metaBlock.querySelector('span.bg-fl').textContent.match(/100/) ) {
-                            // Freeleech
-                            bunnyButtonTorrentStatus(bunnyButton, 'freeleech')
-                        }
-
-                    } catch(error) { }
-                    
-                }
-
-            } 
 
         }
+
+    }
+
+    if ( mobileDevice == true ) {
+        // This is a mobile device, so make hover-hidden elements always visible with CSS (since you can't easily hover on a touchscreen)
+
+        GM_addStyle(`
+
+        a.opacity-0.quickie_bunnyButton,
+        a.opacity-0[data-quickie_done="true"],
+        button.opacity-0[aria-label="Bookmark"] {
+            opacity: 1
+        }
+
+        `)
 
     }
 
@@ -1916,6 +1924,7 @@ if ( primaryDomain == 'animebytes' ) {
     pagePath.match(/\/torrents\/\w+/) ? trackerHandlingOptions.torrentDetailsPage = true : null
 
     unit3dTrackerHandler(trackerHandlingOptions)
+
 } else if ( primaryDomain == 'deepbassnine' ) {
     // ----------------------------------- DeepBassNine -----------------------------------
     // Album | Artist | Browse
@@ -2179,6 +2188,9 @@ if ( primaryDomain == 'animebytes' ) {
         freeleechStatusSelector: "downloadElement.closest('td').querySelector('.freeleech_label, .personal_freeleech_label')",
     }
 
+    // In mobile view, the 'display' property must be removed so that the bunnyButton is alongside the downloadElement
+    mobileDevice == true ? trackerHandlingOptions.bunnyButtonRemoveStyles = ['display'] : null
+    
     quickieTrackerHandler(trackerHandlingOptions)
 
 } else if ( primaryDomain == 'generation-free' ) {
@@ -2871,15 +2883,24 @@ if ( primaryDomain == 'animebytes' ) {
         bunnyButtonText: 'automatic', // Default = 'automatic' || Options = Any string
 
         // The font-size of EVERY bunnyButton, useful for re-sizing them to better fit the page
-        bunnyButtonfontSize: 'automatic', // Default = 'automatic' || Options = Any percentile | A valid 'font-size' css value
+        bunnyButtonfontSize: 'inherit', // Default = 'inherit' || Options = Any percentile | A valid 'font-size' css value
 
         // Additional CSS style properties that will be applied to EVERY bunnyButton, useful for advanced styling (see the BakabT\HDBits\MyAnonaMouse\Nyaa blocks for examples)
-        bunnyButtonAddStyles: 'automatic', // Default = 'automatic' || Options = A string containing css style properties
+        bunnyButtonAddStyles: '', // Default = '' || Options = A string containing css style properties
 
         // Additional class names that will be applied to EVERY bunnyButton, useful for advanced styling
         bunnyButtonAddClasses: [], // Default = [] || Options = An array of strings, each of which will be applied as a class to the bunnyButton
 
-        // Specify that the current page is a torrent details page, which will apply special bunnyButton styling (this is checked automatically, but this option exists if that automation fails)
+        // Clone all the class names on a downloadElement onto its corresponding bunnyButton, useful for advanced styling
+        bunnyButtonCloneClasses: true, // Default = true || Options = true | false
+
+        // Style properties that will be removed from EVERY bunnyButton, useful for advanced styling (search @defaultBunnyButtonStyles to see the default style properties that will be applied to a bunnyButton)
+        bunnyButtonRemoveStyles: [], // Default = [] || Options = An array of strings, each of which is the name of a style property that will be removed from the bunnyButton
+
+        // Class names that will be removed from EVERY bunnyButton, useful for advanced styling (such as when needing to remove some of the clones classes)
+        bunnyButtonRemoveClasses: [], // Default = [] || Options = An array of strings, each of which is a class name that will be removed from the bunnyButton
+
+        // Specify that the current page is a torrent details page, which will apply special bunnyButton styling (this is checked automatically based on the URL, but this option exists if that automation fails because of non-standard URL schemes)
         torrentDetailsPage: false, // Default = false (automatically checked) || Options = false | true
 
         // On the torrent details page, place the bunnyButton alongside the parentElement, which usually makes it so the bunnyButton is in the same row as the downloadElement
@@ -5158,19 +5179,30 @@ function quickieTrackerHandler({
     // A universal tracker handler that uses the provided arguments to generate bunnyButtons for all the queried downloadElements
 
     downloadElementsSelector,
-    bunnyButtonFontSize = 'inherit',
+
+    //--------- Presentation ---------
     bunnyButtonText = ' 🐰 ' ,
+    bunnyButtonFontSize = 'inherit',
+    bunnyButtonAddStyles = '',
+    bunnyButtonAddClasses = [],
+    bunnyButtonCloneClasses = false,
+    bunnyButtonRemoveStyles = [],
+    bunnyButtonRemoveClasses = [],
     bunnyButtonParentPlacement = false,
     downloadElementHideParentElementGap = false,
     elementsSeparator = 'automatic',
-    bunnyButtonAddStyles = '',
-    bunnyButtonAddClasses = [],
+    afterBunnyButtonCreation = false,
+
+    //--------- Emojiography ---------
     seedingStatusSelector = null,
     snatchedStatusSelector = null,
     freeleechStatusSelector = null,
     featuredStatusSelector = null,
-    afterBunnyButtonCreation = false,
+
+    //--------- Pagination ---------
     enablePaginationLooping = false,
+
+    //--------- Other ---------
     queryFromElement = document,
     downloadElementsTorrentURLAttribute = 'href',
     forceTorrentFile = false,
@@ -5222,8 +5254,21 @@ function quickieTrackerHandler({
                     // Process each downloadElement in the list one at a time, generating a bunnyButton for each and then inserting it after the downloadElement
                     for (let downloadElement of allDownloadElements) {
 
+                        // The downloadElement classes that will be clones to the bunnyButton
+                        let classesToBeAdded = bunnyButtonAddClasses
+                        bunnyButtonCloneClasses == true ? classesToBeAdded = classesToBeAdded.concat(Array.from(downloadElement.classList)) : null
+
                         // Use the supplied attribute (which should be a torrentURL) to create a bunnyButton for this downloadElement
-                        let bunnyButton = createBunnyButton({ torrentURL: downloadElement[downloadElementsTorrentURLAttribute], fontSize: bunnyButtonFontSize, buttonText: bunnyButtonText, torrentSettings: SETTINGS, addButtonStyles: bunnyButtonAddStyles, addButtonClasses: bunnyButtonAddClasses })
+                        let bunnyButton = createBunnyButton({ 
+                            torrentURL: downloadElement[downloadElementsTorrentURLAttribute],
+                            fontSize: bunnyButtonFontSize,
+                            buttonText: bunnyButtonText,
+                            torrentSettings: SETTINGS,
+                            addButtonStyles: bunnyButtonAddStyles,
+                            addButtonClasses: classesToBeAdded,
+                            removeButtonStyles: bunnyButtonRemoveStyles,
+                            removeButtonClasses: bunnyButtonRemoveClasses,
+                        })
 
                         let placementElement
                         bunnyButtonParentPlacement == true ? placementElement = downloadElement.parentElement : placementElement = downloadElement
@@ -5369,19 +5414,26 @@ function unit3dTrackerHandler({
 
     downloadElementsSelector,
 
+    //--------- Presentation ---------
     bunnyButtonText = 'automatic',
-    bunnyButtonFontSize = 'automatic',
-    bunnyButtonAddStyles = 'automatic',
+    bunnyButtonFontSize = 'inherit',
+    bunnyButtonAddStyles = '',
     bunnyButtonAddClasses = [],
+    bunnyButtonCloneClasses = true,
+    bunnyButtonRemoveStyles = [],
+    bunnyButtonRemoveClasses = [],
     torrentDetailsPage = false,
     detailsPageParentPlacement = true,
 
-    queryFromElement = document,
-
+    //--------- Emojiography ---------
     // seedingStatusSelector = null,
     // snatchedStatusSelector = null,
     // freeleechStatusSelector = null,
     // featuredStatusSelector = null,
+
+    //--------- Other ---------
+    queryFromElement = document,
+
 
 }) {
 
@@ -5396,16 +5448,6 @@ function unit3dTrackerHandler({
 
         // The default text to be displayed by the bunnyButton on the details page
         bunnyButtonText == 'automatic' ? bunnyButtonText = '🐰 quiCKIE' : null
-
-        // The default styling used by the bunnyButton on the details page
-        bunnyButtonAddStyles == 'automatic' ? bunnyButtonAddStyles = `
-            background: #153245;
-            border-radius: 999px;
-            border: #B6D3E7 solid 1px;
-            color: #B6D3E7;
-            font-weight: bold;
-            padding: 1.5%;
-            width: 98%;` : null
 
     } else if ( pagePath.match(/(\/?|\/torrents)$/) && SETTINGS.paginationLoop < 500 ) {
         // The homepage or search page, both of which require a MutationObserver
@@ -5458,10 +5500,30 @@ function unit3dTrackerHandler({
 
     // Set the default values to use when none have been specified
     bunnyButtonText == 'automatic' ? bunnyButtonText = ' 🐰 ' : null
-    bunnyButtonAddStyles == 'automatic' ? bunnyButtonAddStyles = '' : null
-    bunnyButtonFontSize == 'automatic' ? bunnyButtonFontSize = 'inherit' : null
 
+    // Remove some of the default bunnyButton styles that don't look right on UNIT3D trackers
+    bunnyButtonRemoveStyles = bunnyButtonRemoveStyles.concat(['display', 'z-index'])
 
+    GM_addStyle(`
+
+    a.quickie_detailsPage {
+    }
+
+    a.quickie_listView {
+        font-size: 115%;
+    }
+
+    a.quickie_cardsView {
+        font-size: 135%;
+    }
+
+    a.quickie_groupedView {
+    }
+
+    a.quickie_bookmarksView {
+    }
+
+    `)
     function bunnyButtonGeneration(delay) {
         // For all downloadElements queried by the downloadElementsSelector, create a accompanying bunnyButton according to the trackerHandlerOptions and user SETTINGS
 
@@ -5476,10 +5538,24 @@ function unit3dTrackerHandler({
                 for (let downloadElement of allDownloadElements) {
                     // For each downloadElement, generate and insert a bunnyButton
 
-                    let bunnyButton = createBunnyButton({ torrentURL: downloadElement.href, fontSize: bunnyButtonFontSize, buttonText: bunnyButtonText, torrentSettings: SETTINGS, addButtonStyles: bunnyButtonAddStyles, addButtonClasses: bunnyButtonAddClasses })
+                    // The downloadElement classes that will be clones to the bunnyButton
+                    let classesToBeAdded = bunnyButtonAddClasses
+                    bunnyButtonCloneClasses == true ? classesToBeAdded = classesToBeAdded.concat(Array.from(downloadElement.classList)) : null
+
+                    let bunnyButton = createBunnyButton({
+                        torrentURL: downloadElement.href,
+                        torrentSettings: SETTINGS,
+
+                        fontSize: bunnyButtonFontSize,
+                        buttonText: bunnyButtonText,
+                        addButtonStyles: bunnyButtonAddStyles,
+                        addButtonClasses: classesToBeAdded,
+                    })
 
                     if ( torrentDetailsPage == true ) {
                         // This is the torrentDetails page, which only lists 1 torrent at a time
+
+                        bunnyButton.classList.add('quickie_detailsPage')
 
                         // Determine the 'border-radius' based on the value of the downloadElement
                         let elementStyles = window.getComputedStyle(downloadElement)
@@ -5547,19 +5623,17 @@ function unit3dTrackerHandler({
                         if ( downloadElement.closest('tr[class*="torrent-search--list"], div[class*="torrent-search--list"]') ) {
                             // The 'List' view is active
 
-                            bunnyButton.style.display = 'inline-grid'
-                            bunnyButton.style.fontSize = '110%'
-                            bunnyButton.style.padding = '10px'
+                            bunnyButton.classList.add('quickie_listView')
 
                         } else if ( downloadElement.closest('article :is(.torrent-card, .tc-card), div[class*="torrent-search--cards"]') || document.URL.match(/view=card/) ) {
                             // The 'Cards' view is active
 
-                            bunnyButton.style.display = 'inline-grid'
-                            bunnyButton.style.fontSize = '135%'
-                            bunnyButton.style.padding = '10px'
+                            bunnyButton.classList.add('quickie_cardsView')
 
                         } else if ( downloadElement.closest('td[class*="torrent-search--grouped"], div[class*="torrent-search--grouped"]') || document.URL.match(/view=group/) ) {
-                            // This is the Grouped view
+                            // This is the 'Grouped' view
+
+                            bunnyButton.classList.add('quickie_groupedView')
 
                             if ( window.screen.availWidth > 900 ) {
                                 // The screen is wide enough to accomadate another <td> for this bunnyButton
@@ -5569,27 +5643,37 @@ function unit3dTrackerHandler({
                                 downloadElement.parentElement.insertAdjacentElement(bunnyButtonPlacement, clonedParent)
 
                                 // Hide the <td> parentElement to avoid a empty gap
-                                SETTINGS.hideDL == true ? downloadElement.parentElement.style.display = 'none' : null
+                                if ( SETTINGS.hideDL == true ) {
+                                    downloadElement.parentElement.style.display = 'none'
+
+                                } else {
+                                    // If this table has a <th>, increase the size of the 'Actions' column to take into account the bunnyButton
+
+                                    try {
+
+                                        downloadElement.closest('table').querySelector('th.similar-torrents__actions-header').setAttribute('colspan', 4)
+
+                                    } catch(error) {}
+
+                                }
+                                
 
                             }
 
-                            bunnyButton.style.padding = '4px'
-
                         } else if ( downloadElement.closest('td.user-bookmarks__actions') || document.URL.match(/\/bookmarks/) ) {
                             // The 'Bookmarks' view is active
+
+                            bunnyButton.classList.add('quickie_bookmarksView')
 
                             // Move bunnyButton into it's own <li>
                             let clonedParent = downloadElement.parentElement.cloneNode()
                             clonedParent.appendChild(bunnyButton)
                             downloadElement.parentElement.insertAdjacentElement(bunnyButtonPlacement, clonedParent)
 
-                            bunnyButton.style.padding = '4px'
-
                             // Hide the <li> parentElement to avoid a empty gap
                             SETTINGS.hideDL == true ? downloadElement.parentElement.style.display = 'none' : null
 
                         }
-
 
                         if ( SETTINGS.globalTorrentStatus == true ) {
                             // TorrentStatus checks are enabled, so attempt to do so: Seeding\Snatched\Featured\Freeleech
@@ -5661,6 +5745,12 @@ function unit3dTrackerHandler({
 
                     }
 
+                    // Remove the specified style properties
+                    bunnyButtonRemoveStyles.forEach(styleName => bunnyButton.style.removeProperty(styleName))
+
+                    // Remove the specified class names
+                    bunnyButtonRemoveClasses.forEach(className => bunnyButton.class.removeProperty(className))
+
                     // Hide the downloadElement, as specified by the current tracker settings
                     SETTINGS.hideDL == true ? downloadElement.style.display = 'none' : null
 
@@ -5704,7 +5794,7 @@ GM_addStyle(`
     --pulseBarButtonSize: 1.25;
 }
 
-a.quickie_bunnyButton.defaultButton {
+a.quickie_bunnyButton.emojiButton {
 
     &:hover {
         animation: pulseDefaultButton 750ms infinite;
@@ -5716,7 +5806,7 @@ a.quickie_bunnyButton.defaultButton {
 
 }
 
-a.quickie_bunnyButton.barButton {
+a.quickie_bunnyButton.textButton {
 
     &:hover {
         animation: pulseBarButton 750ms infinite;
@@ -5762,11 +5852,14 @@ a.quickie_bunnyButton.barButton {
 function createBunnyButton({
     // Create the bunnyButton that will be displayed on the site
     torrentURL,
+    torrentSettings = SETTINGS,
+
     fontSize = 'inherit',
     buttonText = ' 🐰 ',
-    torrentSettings = SETTINGS,
     addButtonStyles = '',
     addButtonClasses = [],
+    removeButtonStyles = [],
+    removeButtonClasses = [],
 }) {
 
     let bunnyButton = document.createElement('a')
@@ -5781,13 +5874,31 @@ function createBunnyButton({
         bunnyButton.setAttribute('data-emojospecified', 'true')
     }
 
-    bunnyButton.setAttribute('style', `font-size: ${fontSize}; display: inline-block; text-align: center; text-decoration: none; text-shadow: none; z-index: 25;${addButtonStyles}`)
+    // @defaultBunnyButtonStyles
+    // The default 'style=' properties that will be applied to the bunnyButton
+    bunnyButton.setAttribute('style', `
+        display: inline-block;
+        font-size: ${fontSize};
+        text-align: center;
+        text-decoration: none;
+        text-shadow: none;
+        z-index: 25;
+        ${addButtonStyles}
+    `)
 
+    // Save the torrentURL as a property of the bunnyButton
     bunnyButton.setAttribute('data-torrenturl', torrentURL)
 
+    // Add the specified classes 
     addButtonClasses.length > 0 ? addButtonClasses.forEach(classItem => bunnyButton.classList.add(classItem) ) : null
 
+    // Remove the specified style properties
+    removeButtonStyles.length > 0 ? removeButtonStyles.forEach(styleName => bunnyButton.style.removeProperty(styleName)) : null
 
+    // Remove the specified class names
+    removeButtonClasses.length > 0 ? removeButtonClasses.forEach(className => bunnyButton.class.removeProperty(className)) : null
+
+    // The tooltip that will be displayed on hover
     if ( SETTINGS.bunnyButtonTooltips ) {
         bunnyButton.title = ` ─── 🌎 ${primaryDomainToTrackerName[`${torrentSettings.primaryDomain}`]} 🌎 ───
  🗃️ = ${torrentSettings.category}
@@ -5814,11 +5925,11 @@ function createBunnyButton({
 
         if ( this.innerText.match(`^\s*(${emojiRegex.source})\s*$`) ) {
             // This is a default single emoji button
-            this.classList.add('defaultButton')
+            this.classList.add('emojiButton')
 
         } else {
             // This is NOT a single emoji button
-            this.classList.add('barButton')
+            this.classList.add('textButton')
         }
 
     })

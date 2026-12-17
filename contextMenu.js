@@ -1,6 +1,7 @@
 // Sourced @ https://www.cssscript.com/cool-custom-context-menu/
 
 class ContextMenu {
+
   constructor({ target = null, menuItems = [], mode = "dark" }) {
     this.target = target;
     this.menuItems = menuItems;
@@ -150,4 +151,5 @@ class ContextMenu {
 
     });
   }
+
 }
